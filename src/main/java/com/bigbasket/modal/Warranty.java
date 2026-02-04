@@ -2,10 +2,13 @@ package com.bigbasket.modal;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
 import java.io.Serializable;
 @Entity
-@Data
+@Setter
+@Getter
 @Table
 public class Warranty implements Serializable {
     @Id
@@ -14,6 +17,6 @@ public class Warranty implements Serializable {
     private String description;
     @OneToOne
     @JoinColumn(name = "product_id")
-    private  Product product;
+    private  Product product;//9849298885
 
 }

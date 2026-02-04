@@ -9,7 +9,7 @@ import lombok.Data;
 import java.util.List;
 @Data
 public class CategoryDTO {
-    private Integer id;
+    private Long id;
 
     @NotBlank(message = "Category name cannot be empty")
     @Size(min = 3, message = "Category name must be at least 3 characters")

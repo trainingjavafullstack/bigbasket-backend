@@ -1,5 +1,6 @@
 package com.bigbasket.service;
 
+import com.bigbasket.dao.ProductImageRepository;
 import com.bigbasket.dao.ProductRepository;
 import com.bigbasket.dao.SubCategoryRepository;
 import com.bigbasket.exception.ResourceNotFoundException;
@@ -15,7 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 @Service
 @Transactional
@@ -24,6 +27,9 @@ public class ProductService {
     private SubCategoryRepository subCategoryRepository;
     @Autowired
     private ProductRepository productRepository;
+
+    @Autowired
+    private ProductImageRepository productImageRepository;
 
     public Category saveCategory(CategoryDTO dto) {
 
@@ -39,7 +45,7 @@ public class ProductService {
 
     public void updateCategory(Category existingCategory, CategoryDTO dto) {
         for (SubCategoryDTO subCategoryDTO : dto.getSubCategories()) {
-            SubCategory subCategory = subCategoryRepository.findBySubCategoryName(subCategoryDTO.getSubCategoryName())
+            SubCategory subCategory = subCategoryRepository.findByName(subCategoryDTO.getSubCategoryName())
                     .orElseGet(() -> createNewSubCategory(subCategoryDTO));
             processProducts(subCategory, subCategoryDTO.getProducts());
             existingCategory.getSubCategories().add(subCategory);
@@ -72,7 +78,7 @@ public class ProductService {
 
     private SubCategory createNewSubCategory(SubCategoryDTO dto) {
         SubCategory subCategory = new SubCategory();
-        subCategory.setSubCategoryName(dto.getSubCategoryName());
+        subCategory.setName(dto.getSubCategoryName());
         return subCategory;
     }
 
@@ -105,15 +111,21 @@ public class ProductService {
                 pageable
         );
     }
-    public void uploadImage(Integer productId, MultipartFile file) {
+    public void uploadImages(Integer productId, MultipartFile[] files) {
 
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found!"));
 
         try {
-            product.setImage(file.getBytes());
-            product.setImageName(file.getOriginalFilename());
-            product.setImageType(file.getContentType());
+            for (MultipartFile file : files) {
+                ProductImage image = new ProductImage();
+                image.setImage(file.getBytes());
+                image.setImageName(file.getOriginalFilename());
+                image.setImageType(file.getContentType());
+                image.setProduct(product);
+
+                product.getImages().add(image);
+            }
 
             productRepository.save(product);
 
@@ -123,4 +135,70 @@ public class ProductService {
     }
 
 
+    public ProductResponseDTO createProduct(ProductRequestDTO dto) {
+        SubCategory subCategory = subCategoryRepository.findById(dto.getSubCategoryId()).orElseThrow(() -> new ResourceNotFoundException("SubCategory Record is not Found"));
+        Product product=new Product();
+        product.setName(dto.getName());
+        product.setProductDescription(dto.getDescription());
+        product.setCurrentPrice(dto.getPrice());
+        product.setMrpPrice(dto.getMrp());
+        product.setSubCategory(subCategory);
+
+        Brand brand=new Brand();
+        brand.setName(dto.getBrand());
+        brand.setProduct(product);
+        product.setBrand(brand);
+
+        Warranty warranty=new Warranty();
+        warranty.setDescription(dto.getWarranty());
+        warranty.setProduct(product);
+        product.setWarranty(warranty);
+        productRepository.save(product);
+        ProductResponseDTO productResponseDTO=new ProductResponseDTO();
+        productResponseDTO.setId(product.getId());
+        productResponseDTO.setName(product.getName());
+        productResponseDTO.setMrp(product.getMrpPrice());
+        productResponseDTO.setPrice(product.getCurrentPrice());
+        return productResponseDTO;
+
+    }
+
+    public List<ProductResponseDTO> getProductsBySubCategory(Integer subCategoryId) {
+        return productRepository.findBySubCategoryId(subCategoryId)
+                .stream()
+                .map(p -> {
+                    ProductResponseDTO dto = new ProductResponseDTO();
+                    dto.setId(p.getId());
+                    dto.setName(p.getName());
+                    dto.setPrice(p.getCurrentPrice());
+                    dto.setMrp(p.getMrpPrice());
+
+                    dto.setImageUrls(loadImages(p));
+                    return dto;
+                }).toList();
+    }
+    private List<String> loadImages(Product product){
+        return productImageRepository.findByProductId(product.getId()).stream().map(image -> {
+            String url = new String("/image/" + image.getId());
+            return url;
+
+        }).toList();
+    }
+
+    public ProductResponseDTO getProductById(Integer id) {
+        return productRepository.findById(id).stream().map(product -> {
+            ProductResponseDTO dto = new ProductResponseDTO();
+            dto.setId(product.getId());
+            dto.setName(product.getName());
+            dto.setPrice(product.getCurrentPrice());
+            dto.setMrp(product.getMrpPrice());
+            dto.setDescription(product.getProductDescription());
+            dto.setBrand(product.getBrand() != null ? product.getBrand().getName() : "");
+            dto.setWarranty(product.getWarranty() != null ? product.getWarranty().getDescription() : "");
+            dto.setImageUrls(loadImages(product));
+
+            return dto;
+        }).findAny().get();
+
+    }
 }

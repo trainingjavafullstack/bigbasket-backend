@@ -1,14 +1,16 @@
 package com.bigbasket.controller;
 
 import com.bigbasket.dao.CategoryRepository;
+import com.bigbasket.dao.ProductImageRepository;
 import com.bigbasket.dao.ProductRepository;
 import com.bigbasket.dao.SubCategoryRepository;
 import com.bigbasket.exception.ResourceNotFoundException;
 import com.bigbasket.modal.Category;
 import com.bigbasket.modal.Product;
+import com.bigbasket.modal.ProductImage;
 import com.bigbasket.service.ProductService;
 import com.bigbasket.modal.SubCategory;
-import com.bigbasket.util.CategoryDTO;
+import com.bigbasket.util.*;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -23,7 +25,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 @RestController
-@RequestMapping("/product")
+@RequestMapping("/api/products")
 @CrossOrigin(origins = "http://localhost:5173")
 public class ProductController {
     @Autowired
@@ -35,8 +37,57 @@ public class ProductController {
     private SubCategoryRepository subCategoryRepository;
     @Autowired
     private ProductRepository productRepository;
+    @Autowired
+    private ProductImageRepository productImageRepository;
 
-    @PostMapping("/save/category")
+    @PostMapping
+    public ResponseEntity<ProductResponseDTO> createProduct(
+            @RequestBody ProductRequestDTO dto) {
+        return ResponseEntity.ok(productService.createProduct(dto));
+    }
+
+    @GetMapping("/subcategory/{id}")
+    public ResponseEntity<List<ProductResponseDTO>> getProductsBySubCategory(
+            @PathVariable Integer id) {
+        return ResponseEntity.ok(productService.getProductsBySubCategory(id));
+    }
+
+    @PostMapping("/upload-images/{productId}")
+    public ResponseEntity<String> uploadMultipleImages(
+            @PathVariable Integer productId,
+            @RequestParam("files") MultipartFile[] files
+    ) {
+        productService.uploadImages(productId, files);
+        return ResponseEntity.ok("Image uploaded successfully");
+    }
+
+    @GetMapping("/image/{imageId}")
+    public ResponseEntity<byte[]> getImage(@PathVariable Integer imageId) {
+
+        ProductImage productImage = productImageRepository.findById(imageId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found!"));
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_TYPE, productImage.getImageType())
+                .body(productImage.getImage());
+    }
+    @GetMapping
+    public ResponseEntity<List<ProductResponseDTO>> getProducts(){
+        List<ProductResponseDTO> responseDTOList = productRepository.findAll().stream().map(product -> {
+            ProductResponseDTO responseDTO = new ProductResponseDTO();
+            responseDTO.setId(product.getId());
+            responseDTO.setName(product.getName());
+            return responseDTO;
+        }).toList();
+        return ResponseEntity.ok(responseDTOList);
+    }
+    @GetMapping("/product/{id}")
+    public ResponseEntity<ProductResponseDTO> getProductById(@PathVariable Integer id) {
+        ProductResponseDTO productResponseDTO= productService.getProductById(id);
+        return ResponseEntity.ok(productResponseDTO);
+    }
+
+    @PostMapping("/category")
     public ResponseEntity<Category> saveCategory(@Valid @RequestBody CategoryDTO dto) {
 
         Category savedCategory = categoryRepository.findByName(dto.getName())
@@ -52,7 +103,7 @@ public class ProductController {
         return ResponseEntity.ok(savedCategory);
     }
 
-    @GetMapping("/save/category")
+    @GetMapping("/categories")
     public ResponseEntity<List<Category>> loadAllCategories(){
         return ResponseEntity.ok(categoryRepository.findAll());
     }
@@ -69,12 +120,12 @@ public class ProductController {
             return ResponseEntity.ok("Category deleted successfully!");
         }).orElse(ResponseEntity.notFound().build());
     }
-    @GetMapping("/subcategory/{id}")
+    /*@GetMapping("/subcategory/{id}")
     public ResponseEntity<SubCategory> getSubCategoryById(@PathVariable Integer id) {
         return subCategoryRepository.findById(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
-    }
+    }*/
     @DeleteMapping("/subcategory/{id}")
     public ResponseEntity<String> deleteSubCategory(@PathVariable Integer id) {
 
@@ -83,12 +134,7 @@ public class ProductController {
             return ResponseEntity.ok("SubCategory deleted successfully!");
         }).orElse(ResponseEntity.notFound().build());
     }
-    @GetMapping("/product/{id}")
-    public ResponseEntity<Product> getProductById(@PathVariable Integer id) {
-        return productRepository.findById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
-    }
+
     @DeleteMapping("/product/{id}")
     public ResponseEntity<String> deleteProduct(@PathVariable Integer id) {
         return productRepository.findById(id).map(prod -> {
@@ -126,24 +172,7 @@ public class ProductController {
 
         return ResponseEntity.ok(result);
     }
-    @PostMapping("/upload-image/{productId}")
-    public ResponseEntity<String> uploadImage(
-            @PathVariable Integer productId,
-            @RequestParam("file") MultipartFile file
-    ) {
-        productService.uploadImage(productId, file);
-        return ResponseEntity.ok("Image uploaded successfully");
-    }
-    @GetMapping("/image/{productId}")
-    public ResponseEntity<byte[]> getImage(@PathVariable Integer productId) {
 
-        Product product = productRepository.findById(productId)
-                .orElseThrow(() -> new ResourceNotFoundException("Product not found!"));
-
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_TYPE, product.getImageType())
-                .body(product.getImage());
-    }
 
 
 
