@@ -41,8 +41,7 @@ public class AuthController {
                         req.getUsername(),req.getPassword()));
 
         return repo.findByUsername(req.getUsername()).map(appUser -> {
-            String token=jwtUtil.generateToken(
-                    appUser.getUsername());
+            String token=jwtUtil.generateToken(appUser);
             return Map.of("token",token,"role",appUser.getRole(),"username", appUser.getUsername());
         }).orElse(Map.of());
 

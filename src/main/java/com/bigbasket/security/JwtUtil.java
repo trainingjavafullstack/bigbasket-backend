@@ -1,12 +1,16 @@
 package com.bigbasket.security;
 
+import com.bigbasket.modal.AppUser;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
 
 @Component
 public class JwtUtil {
@@ -16,15 +20,22 @@ public class JwtUtil {
                     "javabasket-secret-key-javabasket-secret-key-javabasket-secret-key".getBytes()
             );
 
-    public String generateToken(String username) {
+    public String generateToken(AppUser user){
+
+        Map<String,Object> claims = new HashMap<>();
+
+        claims.put("userId", user.getId());
+        claims.put("role", user.getRole());
 
         return Jwts.builder()
-                .subject(username)
-                .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + 86400000))
-                .signWith(key)
+                .setClaims(claims)
+                .setSubject(user.getUsername())
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(System.currentTimeMillis() + 1000 * 60 * 60 * 10))
+                .signWith(key, SignatureAlgorithm.HS256)
                 .compact();
     }
+
 
     public Claims extractAllClaims(String token) {
 
@@ -42,4 +53,9 @@ public class JwtUtil {
     public boolean isTokenValid(String token, String username) {
         return extractUsername(token).equals(username);
     }
+    public Integer extractUserId(String token){
+        return extractAllClaims(token)
+                .get("userId", Integer.class);
+    }
+
 }
